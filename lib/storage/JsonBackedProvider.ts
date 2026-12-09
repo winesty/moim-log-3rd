@@ -331,6 +331,11 @@ export abstract class JsonBackedProvider implements StorageProvider {
       if (override !== undefined) (merged as any)[f] = override;
       else if (!merged[f] && remove[f]) (merged as any)[f] = remove[f];
     }
+    // 위치(위도·경도)는 둘이 한 쌍이라, 남기는 쪽에 없을 때만 통째로 가져온다.
+    if (merged.lat == null && remove.lat != null && remove.lng != null) {
+      merged.lat = remove.lat;
+      merged.lng = remove.lng;
+    }
     // 운영상태는 더 최근에 확인된 쪽을 따른다.
     if (remove.lastCheckedAt && (!merged.lastCheckedAt || remove.lastCheckedAt > merged.lastCheckedAt)) {
       merged.lastCheckedAt = remove.lastCheckedAt;

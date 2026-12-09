@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getStorage } from "@/lib/storage";
 import { Place } from "@/lib/types";
+import { isValidLatLng } from "@/lib/geo";
 import { sortPlacesByName } from "@/lib/storage/searchHelper";
 import { nanoid } from "nanoid";
 
@@ -37,6 +38,16 @@ export async function POST(req: NextRequest) {
 
   const existing = body.id ? await storage.getPlace(body.id) : null;
 
+  // 위치(위도·경도): 새로 보내면 그 값, 안 보내면 기존 값 유지(주소 등을 고쳐도 위치가 지워지지 않게),
+  // null로 보내면 지운다.
+  const clearLocation = body.lat === null || body.lng === null;
+  const sentLocation = body.lat !== undefined || body.lng !== undefined;
+  if (!clearLocation && sentLocation && !isValidLatLng(body.lat, body.lng)) {
+    return NextResponse.json({ error: "위치 값(위도·경도)이 올바르지 않습니다." }, { status: 400 });
+  }
+  const lat: number | undefined = clearLocation ? undefined : sentLocation ? body.lat : existing?.lat;
+  const lng: number | undefined = clearLocation ? undefined : sentLocation ? body.lng : existing?.lng;
+
   const place: Place = {
     id: body.id ?? nanoid(),
     name: body.name,
@@ -44,6 +55,8 @@ export async function POST(req: NextRequest) {
     gu: body.gu,
     street: body.street,
     detail: body.detail,
+    lat,
+    lng,
     zonecode: body.zonecode,
     tel: body.tel,
     category: body.category,

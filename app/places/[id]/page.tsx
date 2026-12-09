@@ -6,6 +6,7 @@ import { latestMenuSnapshot, pastMenuSnapshots } from "@/lib/storage/searchHelpe
 import AddMenuSnapshotForm from "@/components/AddMenuSnapshotForm";
 import PlaceEditForm from "@/components/PlaceEditForm";
 import PlaceMergePanel from "@/components/PlaceMergePanel";
+import PlaceLocationPanel from "@/components/PlaceLocationPanel";
 import MergeNotice from "@/components/MergeNotice";
 import { Suspense } from "react";
 
@@ -40,10 +41,12 @@ export default async function PlaceDetailPage({
       <p className="text-sm text-[#7a7768] mb-2">
         {place.tel || "전화번호 미등록"} {place.category ? `· ${place.category}` : ""}
       </p>
-      <div className="mb-6 flex flex-col gap-2">
+      <div className="mb-4 flex flex-col gap-2">
         <PlaceEditForm place={place} />
         <PlaceMergePanel place={place} initialTargetId={searchParams.merge} />
       </div>
+
+      <PlaceLocationPanel place={place} />
 
       <div className="bg-white border border-[#ddd8ca] rounded-xl p-4 mb-4">
         <p className="text-xs text-[#a09c8c] mb-2">현재 메뉴 {currentMenu ? `(${currentMenu.effectiveDate} 기준)` : ""}</p>

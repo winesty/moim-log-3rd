@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Place } from "@/lib/types";
 import { findPlacesByName } from "@/lib/storage/searchHelper";
+import { CurrentPosition, getCurrentPositionKo } from "@/lib/geo";
 
 declare global {
   interface Window {
@@ -21,6 +22,9 @@ export default function PlaceForm() {
   const [gu, setGu] = useState("");
   const [street, setStreet] = useState("");
   const [detail, setDetail] = useState("");
+  const [coords, setCoords] = useState<CurrentPosition | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState("");
   const [zonecode, setZonecode] = useState("");
   const [tel, setTel] = useState("");
   const [category, setCategory] = useState("");
@@ -59,6 +63,20 @@ export default function PlaceForm() {
     setMenuRows((prev) => [...prev, { name: "", price: "" }]);
   }
 
+  async function saveHere() {
+    setLocating(true);
+    setLocationError("");
+    try {
+      const pos = await getCurrentPositionKo({ highAccuracy: true });
+      if (pos.accuracy > 200 && !confirm(`위치 정확도가 낮아요 (오차 약 ${Math.round(pos.accuracy)}m).\n그래도 저장할까요?`)) return;
+      setCoords(pos);
+    } catch (e: any) {
+      setLocationError(e?.message ?? "위치를 가져오지 못했어요.");
+    } finally {
+      setLocating(false);
+    }
+  }
+
   async function handleSubmit() {
     if (!name.trim()) {
       alert("장소명을 입력해주세요.");
@@ -82,7 +100,7 @@ export default function PlaceForm() {
     const placeRes = await fetch("/api/places", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name, city, gu, street, detail, zonecode, tel, category }),
+      body: JSON.stringify({ name, city, gu, street, detail, zonecode, tel, category, ...(coords ? { lat: coords.lat, lng: coords.lng } : {}) }),
     });
     const place = await placeRes.json();
 
@@ -130,6 +148,28 @@ export default function PlaceForm() {
           <label className="text-xs text-[#7a7768] block mb-1">분류</label>
           <input placeholder="한식, Coffee 등" value={category} onChange={(e) => setCategory(e.target.value)} className="w-full" />
         </div>
+      </div>
+
+      <div>
+        <label className="text-xs text-[#7a7768] block mb-1">위치</label>
+        {coords ? (
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-sm text-[#2b2a26]">
+              📍 지금 위치로 저장돼요 <span className="text-xs text-[#a09c8c]">(오차 약 {Math.round(coords.accuracy)}m)</span>
+            </span>
+            <button type="button" onClick={() => setCoords(null)} className="text-xs text-[#a34a3a] bg-transparent p-0 underline">
+              지우기
+            </button>
+          </div>
+        ) : (
+          <>
+            <button type="button" onClick={saveHere} disabled={locating} className="px-3 py-2 border border-[#ddd8ca] bg-white text-sm disabled:opacity-50">
+              {locating ? "위치 확인 중..." : "📍 지금 위치로 저장"}
+            </button>
+            <p className="text-xs text-[#a09c8c] mt-1">이 장소에 있을 때 누르면, 나중에 &quot;가까운 순&quot;으로 볼 수 있어요. (나중에 장소 상세에서도 저장할 수 있어요)</p>
+          </>
+        )}
+        {locationError && <p className="text-xs text-[#a34a3a] mt-1">{locationError}</p>}
       </div>
 
       <div className="border border-[#ddd8ca] rounded-lg p-3">
