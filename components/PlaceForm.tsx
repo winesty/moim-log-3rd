@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Place } from "@/lib/types";
 import { findPlacesByName } from "@/lib/storage/searchHelper";
 import { CurrentPosition, getCurrentPositionKo } from "@/lib/geo";
+import PostcodeEmbed, { shouldEmbedPostcode } from "@/components/PostcodeEmbed";
 
 declare global {
   interface Window {
@@ -19,6 +20,7 @@ export default function PlaceForm() {
 
   const [name, setName] = useState("");
   const [city, setCity] = useState("");
+  const [postcodeOpen, setPostcodeOpen] = useState(false);
   const [gu, setGu] = useState("");
   const [street, setStreet] = useState("");
   const [detail, setDetail] = useState("");
@@ -40,19 +42,26 @@ export default function PlaceForm() {
       .catch(() => {});
   }, []);
 
+  // 주소 검색 결과를 칸에 채운다. (팝업 방식과 끼워 넣기 방식이 같이 쓴다)
+  function applyAddress(data: any) {
+    setCity(data.sido);
+    setGu(data.sigungu);
+    setStreet(`${data.roadAddress.replace(`${data.sido} ${data.sigungu} `, "")}`);
+    setZonecode(data.zonecode);
+  }
+
   function openAddressSearch() {
     if (!window.daum?.Postcode) {
       alert("주소 검색 스크립트를 아직 불러오는 중입니다. 잠시 후 다시 시도해주세요.");
       return;
     }
-    new window.daum.Postcode({
-      oncomplete: (data: any) => {
-        setCity(data.sido);
-        setGu(data.sigungu);
-        setStreet(`${data.roadAddress.replace(`${data.sido} ${data.sigungu} `, "")}`);
-        setZonecode(data.zonecode);
-      },
-    }).open();
+    // 휴대폰에서는 팝업창이 새 탭으로 열려서 원래 화면으로 돌아오지 못하는 일이 있어, 화면 안에 끼워 넣는다.
+    // PC는 지금까지처럼 팝업창을 쓴다.
+    if (shouldEmbedPostcode()) {
+      setPostcodeOpen(true);
+      return;
+    }
+    new window.daum.Postcode({ oncomplete: applyAddress }).open();
   }
 
   function updateMenuRow(idx: number, patch: Partial<MenuRow>) {
@@ -135,6 +144,15 @@ export default function PlaceForm() {
             주소 검색
           </button>
         </div>
+      {postcodeOpen && (
+        <PostcodeEmbed
+          onComplete={(data) => {
+            applyAddress(data);
+            setPostcodeOpen(false);
+          }}
+          onClose={() => setPostcodeOpen(false)}
+        />
+      )}
         {zonecode && <p className="text-xs text-[#a09c8c] mt-1">우편번호 {zonecode}</p>}
         <input placeholder="상세주소 (예: 1층, 지하1층, 2동 301호)" value={detail} onChange={(e) => setDetail(e.target.value)} className="w-full mt-2" />
       </div>

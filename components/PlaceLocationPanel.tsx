@@ -95,10 +95,9 @@ export default function PlaceLocationPanel({ place }: { place: Place }) {
             위치 지우기
           </button>
         )}
+        {/* 새 탭으로 열면 아이폰에서는 "뒤로 가기"가 안 돼서 앱으로 돌아오기 어렵다. 같은 탭에서 열어 뒤로 가기로 돌아오게 한다. */}
         <a
           href={kakaoMapLink(place.name, point)}
-          target="_blank"
-          rel="noreferrer"
           className="px-3 py-2 border border-[#ddd8ca] bg-white text-sm no-underline text-[#2b2a26]"
         >
           🗺 지도에서 보기

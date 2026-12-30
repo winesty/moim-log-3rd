@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Place } from "@/lib/types";
+import PostcodeEmbed, { shouldEmbedPostcode } from "@/components/PostcodeEmbed";
 
 declare global {
   interface Window {
@@ -15,6 +16,7 @@ export default function PlaceEditForm({ place }: { place: Place }) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(place.name);
   const [city, setCity] = useState(place.city ?? "");
+  const [postcodeOpen, setPostcodeOpen] = useState(false);
   const [gu, setGu] = useState(place.gu ?? "");
   const [street, setStreet] = useState(place.street ?? "");
   const [detail, setDetail] = useState(place.detail ?? "");
@@ -34,19 +36,26 @@ export default function PlaceEditForm({ place }: { place: Place }) {
       .catch(() => {});
   }, []);
 
+  // 주소 검색 결과를 칸에 채운다. (팝업 방식과 끼워 넣기 방식이 같이 쓴다)
+  function applyAddress(data: any) {
+    setCity(data.sido);
+    setGu(data.sigungu);
+    setStreet(`${data.roadAddress.replace(`${data.sido} ${data.sigungu} `, "")}`);
+    setZonecode(data.zonecode);
+  }
+
   function openAddressSearch() {
     if (!window.daum?.Postcode) {
       alert("주소 검색 스크립트를 아직 불러오는 중입니다. 잠시 후 다시 시도해주세요.");
       return;
     }
-    new window.daum.Postcode({
-      oncomplete: (data: any) => {
-        setCity(data.sido);
-        setGu(data.sigungu);
-        setStreet(`${data.roadAddress.replace(`${data.sido} ${data.sigungu} `, "")}`);
-        setZonecode(data.zonecode);
-      },
-    }).open();
+    // 휴대폰에서는 팝업창이 새 탭으로 열려서 원래 화면으로 돌아오지 못하는 일이 있어, 화면 안에 끼워 넣는다.
+    // PC는 지금까지처럼 팝업창을 쓴다.
+    if (shouldEmbedPostcode()) {
+      setPostcodeOpen(true);
+      return;
+    }
+    new window.daum.Postcode({ oncomplete: applyAddress }).open();
   }
 
   async function handleSave() {
@@ -83,6 +92,15 @@ export default function PlaceEditForm({ place }: { place: Place }) {
           주소 검색
         </button>
       </div>
+      {postcodeOpen && (
+        <PostcodeEmbed
+          onComplete={(data) => {
+            applyAddress(data);
+            setPostcodeOpen(false);
+          }}
+          onClose={() => setPostcodeOpen(false)}
+        />
+      )}
       <input placeholder="상세주소 (예: 1층, 지하1층, 2동 301호)" value={detail} onChange={(e) => setDetail(e.target.value)} className="w-full mb-2" />
 
       <div className="grid grid-cols-2 gap-2 mb-3">
